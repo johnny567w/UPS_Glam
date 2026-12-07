@@ -1,0 +1,33 @@
+# Adelanto: solo el backend corre en el servidor (sin GPU). El servicio PyCUDA corre en la PC Windows.
+# Todo con prefijo upsglam_* para no interferir con otros proyectos del servidor.
+name: upsglam
+
+services:
+  backend:
+    build: ./webflux-backend
+    image: upsglam_backend:latest
+    container_name: upsglam_backend
+    env_file: .env
+    ports:
+      # Solo por la IP Tailscale del servidor (igual que filebrowser), no expuesto a la LAN/Internet.
+      - "100.65.10.103:${BACKEND_PORT:-18080}:8080"
+    networks:
+      - upsglam_net
+    restart: unless-stopped
+
+  # Túnel propio de Cloudflare (independiente del de la tesis): https://upsglam.unrealsunset.win -> backend
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: upsglam_tunnel
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    volumes:
+      - ./cloudflared:/etc/cloudflared:ro
+    depends_on:
+      - backend
+    networks:
+      - upsglam_net
+    restart: unless-stopped
+
+networks:
+  upsglam_net:
+    name: upsglam_net

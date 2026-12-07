@@ -1,0 +1,18 @@
+@page { size: A4; margin: 18mm 16mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #111; max-width: none; }
+h1 { font-size: 22pt; border-bottom: 3px solid #257de0; padding-bottom: 4px; }
+h2 { font-size: 15pt; color: #1a5fb0; border-bottom: 1px solid #ccd; margin-top: 1.4em; page-break-after: avoid; }
+h3, h4 { page-break-after: avoid; }
+table { border-collapse: collapse; width: 100%; font-size: 8.8pt; margin: 0.6em 0; page-break-inside: auto; }
+tr { page-break-inside: avoid; }
+th, td { border: 1px solid #bbc; padding: 3px 5px; vertical-align: top; overflow-wrap: break-word; }
+th { background: #e8f0fb; }
+code { font-family: Consolas, monospace; font-size: 9pt; background: #f3f4f6; padding: 0 2px; }
+pre { background: #f6f8fa; border: 1px solid #dde; padding: 8px; font-size: 7.6pt; line-height: 1.25; overflow: hidden; page-break-inside: avoid; }
+pre code { background: none; font-size: inherit; }
+img { max-width: 100%; display: block; margin: 0.6em auto; page-break-inside: avoid; }
+figure { margin: 0.8em 0; page-break-inside: avoid; }
+figcaption { text-align: center; font-size: 9pt; color: #555; }
+math { font-size: 1.05em; }
+hr { border: none; border-top: 1px solid #dde; }
+td:first-child, td:first-child code { white-space: nowrap; }

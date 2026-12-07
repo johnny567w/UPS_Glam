@@ -1,0 +1,55 @@
+# UPSGlam · entrega final: backend WebFlux + servicio PyCUDA en una sola red de Docker.
+# Requisitos: GPU NVIDIA + driver, Docker con soporte GPU (Linux: NVIDIA Container Toolkit;
+# Windows: Docker Desktop con WSL2). Uso:
+#   cp .env.example .env    (rellenar SUPABASE_URL y SUPABASE_KEY)
+#   docker compose up -d --build
+# El backend llama a la GPU por el NOMBRE DEL SERVICIO (http://pycuda-service:8000), nunca por localhost.
+name: upsglam
+
+services:
+  pycuda-service:
+    build: ./pycuda-service
+    image: upsglam_pycuda:latest
+    container_name: upsglam_pycuda
+    environment:
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-10}
+      MAX_PENDING: ${GPU_MAX_PENDING:-4}
+      JOB_TTL_SECONDS: ${GPU_JOB_TTL_SECONDS:-3600}
+    volumes:
+      - upsglam_gpu_jobs:/app/data/jobs   # resultados temporales por job (se limpian por TTL)
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    # Sin puertos publicados: solo el backend lo usa dentro de la red interna.
+    networks: [upsglam_net]
+    restart: unless-stopped
+
+  backend:
+    build: ./webflux-backend
+    image: upsglam_backend:latest
+    container_name: upsglam_backend
+    environment:
+      SUPABASE_URL: ${SUPABASE_URL:?Falta SUPABASE_URL en .env}
+      SUPABASE_KEY: ${SUPABASE_KEY:?Falta SUPABASE_KEY en .env}
+      GPU_SERVICE_URL: http://pycuda-service:8000
+      GPU_TIMEOUT_SECONDS: ${GPU_TIMEOUT_SECONDS:-60}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-10}
+    depends_on:
+      pycuda-service:
+        condition: service_healthy   # no arranca hasta que CUDA esté listo
+    ports:
+      - "${BACKEND_BIND:-0.0.0.0}:${BACKEND_PORT:-8080}:8080"
+    networks: [upsglam_net]
+    restart: unless-stopped
+
+networks:
+  upsglam_net:
+    name: upsglam_net
+
+volumes:
+  upsglam_gpu_jobs:
+    name: upsglam_gpu_jobs

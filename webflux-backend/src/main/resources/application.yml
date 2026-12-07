@@ -1,0 +1,29 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: upsglam-backend
+  webflux:
+    multipart:
+      # Boot limita cada parte a 1MB por defecto; se alinea con el límite de subida.
+      max-disk-usage-per-part: ${MAX_UPLOAD_MB:10}MB
+      max-in-memory-size: 1MB   # lo que excede se guarda temporalmente en disco
+      max-parts: 5
+
+upsglam:
+  supabase-url: ${SUPABASE_URL}
+  supabase-key: ${SUPABASE_KEY}        # publishable/anon key (pública por diseño)
+  gpu-service-url: ${GPU_SERVICE_URL}  # Adelanto: http://<IP_TAILSCALE_PC>:8090 · Final: http://pycuda-service:8000
+  gpu-timeout-seconds: ${GPU_TIMEOUT_SECONDS:60}
+  max-upload-mb: ${MAX_UPLOAD_MB:10}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+logging:
+  level:
+    com.upsglam: INFO

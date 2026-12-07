@@ -1,0 +1,31 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /opt/venv/bin/python
+cachedir: .pytest_cache
+rootdir: /app
+plugins: anyio-4.16.0, platformdirs-4.14.9
+collecting ... collected 16 items
+
+tests/test_composicion.py::test_grade_game_k0_es_identidad PASSED        [  6%]
+tests/test_composicion.py::test_grade_game_satura_y_oscurece_bordes PASSED [ 12%]
+tests/test_composicion.py::test_blit_sprite_opaco_copia_exacta PASSED    [ 18%]
+tests/test_composicion.py::test_blit_alfa_cero_no_cambia_y_mezcla_media PASSED [ 25%]
+tests/test_composicion.py::test_region_sum_reduccion PASSED              [ 31%]
+tests/test_composicion.py::test_face_paste_centro_opaco_y_fuera_intacto PASSED [ 37%]
+tests/test_composicion.py::test_pipelines_metricas_y_salida PASSED       [ 43%]
+tests/test_composicion.py::test_parametros_fuera_de_rango[perrito-params0] PASSED [ 50%]
+tests/test_composicion.py::test_parametros_fuera_de_rango[batalla-params1] PASSED [ 56%]
+tests/test_composicion.py::test_parametros_fuera_de_rango[don_bosco-params2] PASSED [ 62%]
+tests/test_kernels.py::test_media_imagen_constante_no_cambia PASSED      [ 68%]
+tests/test_kernels.py::test_media_centro_conocido PASSED                 [ 75%]
+tests/test_kernels.py::test_nitidez_amount_cero_es_identidad PASSED      [ 81%]
+tests/test_kernels.py::test_nitidez_satura PASSED                        [ 87%]
+tests/test_kernels.py::test_laplaciano_plano_es_cero_y_punto_responde PASSED [ 93%]
+tests/test_kernels.py::test_metricas_grid_block PASSED                   [100%]
+
+=============================== warnings summary ===============================
+../opt/venv/lib/python3.12/site-packages/_pytest/cacheprovider.py:487
+  /opt/venv/lib/python3.12/site-packages/_pytest/cacheprovider.py:487: PytestCacheWarning: could not create cache path /app/.pytest_cache/v/cache/nodeids: [Errno 13] Permission denied: '/app/pytest-cache-files-f9sab3qv'
+    config.cache.set("cache/nodeids", sorted(str(n) for n in self.cached_nodeids))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 16 passed, 1 warning in 0.75s =========================

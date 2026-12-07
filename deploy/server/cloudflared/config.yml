@@ -1,0 +1,6 @@
+tunnel: cabe8c7c-dac1-4756-ba0a-ff3f3598cef2
+credentials-file: /etc/cloudflared/cabe8c7c-dac1-4756-ba0a-ff3f3598cef2.json
+ingress:
+  - hostname: upsglam.unrealsunset.win
+    service: http://backend:8080
+  - service: http_status:404

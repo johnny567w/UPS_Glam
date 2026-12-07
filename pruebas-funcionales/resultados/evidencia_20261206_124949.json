@@ -1,0 +1,1371 @@
+{
+  "resultados": [
+    {
+      "escenario": 2,
+      "caso": "Uso real de GPU trazado por request_id",
+      "entrada": "vu_03.jpg (243×183), filtro media",
+      "pasos": "POST /api/jobs → buscar job.id en los logs de upsglam_pycuda",
+      "esperado": "El log del servicio PyCUDA muestra el mismo id con métricas de eventos CUDA",
+      "obtenido": "2 líneas con job=f33170a2…; gpu_time_ms=2.776, kernels=[None]",
+      "ok": true,
+      "evidencia": "INFO:     172.18.0.2:40594 - \"GET /jobs/f33170a2-4739-4353-a02f-c95f66b396d9/result HTTP/1.1\" 200 OK\n2026-12-06 17:48:29,573 INFO job=f33170a2-4739-4353-a02f-c95f66b396d9 filter=media COMPLETED metrics={\"filter\": \"media\", \"width\": 243, \"height\": 183, \"input_width\": 243, \"input_height\": 183, \"block_dim\": [16, 16, 1], \"grid_dim\": [16, 12, 1], \"total_threads\": 49152, \"gpu_time_ms\": 2.776, \"faces\": 0, \"kernels\": [{\"kernel\": \"media\", \"grid\": [16, 12, 1], \"threads\": 49152}], \"queue_wait_ms\": 0.102, \"params\": {\"radius\": 7}, \"service_ms\": 14.967}"
+    },
+    {
+      "escenario": 7,
+      "caso": "Métricas persistidas = métricas del servicio GPU",
+      "entrada": "job f33170a2-4739-4353-a02f-c95f66b396d9",
+      "pasos": "GET /api/jobs/{id} (fila de processing_jobs) vs log del servicio GPU",
+      "esperado": "width, height, block_dim, grid_dim, total_threads y gpu_time_ms idénticos",
+      "obtenido": "BD: {\"width\": 243, \"height\": 183, \"block_dim\": [16, 16, 1], \"grid_dim\": [16, 12, 1], \"total_threads\": 49152, \"gpu_time_ms\": 2.776} | GPU: {\"width\": 243, \"height\": 183, \"block_dim\": [16, 16, 1], \"grid_dim\": [16, 12, 1], \"total_threads\": 49152, \"gpu_time_ms\": 2.776}",
+      "ok": true,
+      "evidencia": ""
+    },
+    {
+      "escenario": 4,
+      "caso": "Aislamiento multiusuario (ronda 1)",
+      "entrada": "A: vu_10.jpg 250×190 laplaciano | B: vu_30.jpg 270×210 nitidez, enviados a la vez",
+      "pasos": "2 hilos POST /api/jobs simultáneos → descargar cada PNG → comparar tamaño y dueño; B pide el job de A",
+      "esperado": "Cada uno recibe SU resultado (tamaño y carpeta de su user_id); B no puede leer el job de A (404)",
+      "obtenido": "A 201 PNG (250, 190) · B 201 PNG (270, 210) · B→job de A: 404",
+      "ok": true,
+      "evidencia": ""
+    },
+    {
+      "escenario": 4,
+      "caso": "Aislamiento multiusuario (ronda 2)",
+      "entrada": "A: vu_11.jpg 251×191 laplaciano | B: vu_31.jpg 271×211 nitidez, enviados a la vez",
+      "pasos": "2 hilos POST /api/jobs simultáneos → descargar cada PNG → comparar tamaño y dueño; B pide el job de A",
+      "esperado": "Cada uno recibe SU resultado (tamaño y carpeta de su user_id); B no puede leer el job de A (404)",
+      "obtenido": "A 201 PNG (251, 191) · B 201 PNG (271, 211) · B→job de A: 404",
+      "ok": true,
+      "evidencia": ""
+    },
+    {
+      "escenario": 4,
+      "caso": "Aislamiento multiusuario (ronda 3)",
+      "entrada": "A: vu_12.jpg 252×192 laplaciano | B: vu_32.jpg 272×212 nitidez, enviados a la vez",
+      "pasos": "2 hilos POST /api/jobs simultáneos → descargar cada PNG → comparar tamaño y dueño; B pide el job de A",
+      "esperado": "Cada uno recibe SU resultado (tamaño y carpeta de su user_id); B no puede leer el job de A (404)",
+      "obtenido": "A 201 PNG (252, 192) · B 201 PNG (272, 212) · B→job de A: 404",
+      "ok": true,
+      "evidencia": ""
+    },
+    {
+      "escenario": 5,
+      "caso": "Archivo falso (.txt renombrado a .png)",
+      "entrada": "falso.png con contenido de texto",
+      "pasos": "POST /api/jobs",
+      "esperado": "400 INVALID_IMAGE (se valida la cabecera real, no la extensión)",
+      "obtenido": "400 INVALID_IMAGE",
+      "ok": true,
+      "evidencia": ""
+    },
+    {
+      "escenario": 5,
+      "caso": "Archivo que excede el límite de peso",
+      "entrada": "PNG de 11 MB (límite 10 MB)",
+      "pasos": "POST /api/jobs",
+      "esperado": "413 FILE_TOO_LARGE",
+      "obtenido": "413 FILE_TOO_LARGE",
+      "ok": true,
+      "evidencia": ""
+    },
+    {
+      "escenario": 5,
+      "caso": "Filtro inexistente",
+      "entrada": "filter=filtro_que_no_existe",
+      "pasos": "POST /api/jobs",
+      "esperado": "422 INVALID_FILTER",
+      "obtenido": "422 INVALID_FILTER",
+      "ok": true,
+      "evidencia": ""
+    },
+    {
+      "escenario": 5,
+      "caso": "Parámetro fuera de rango",
+      "entrada": "media con radius=99 (rango 1–7)",
+      "pasos": "POST /api/jobs",
+      "esperado": "422 INVALID_PARAMS",
+      "obtenido": "422 INVALID_PARAMS: 'radius'=99 fuera de rango [1, 7]",
+      "ok": true,
+      "evidencia": ""
+    },
+    {
+      "escenario": 5,
+      "caso": "Ruta protegida sin JWT",
+      "entrada": "GET /api/jobs sin Authorization",
+      "pasos": "GET /api/jobs",
+      "esperado": "401",
+      "obtenido": "401",
+      "ok": true,
+      "evidencia": ""
+    },
+    {
+      "escenario": 8,
+      "caso": "Error controlado y luego solicitud válida",
+      "entrada": "1) archivo corrupto 2) vu_05.jpg válida",
+      "pasos": "POST inválido → POST válido → GET /api/jobs",
+      "esperado": "El fallo NO se guarda como COMPLETED; la siguiente válida se procesa normal",
+      "obtenido": "fallo: 400 INVALID_IMAGE · válida: 201 COMPLETED · jobs COMPLETED con error: 0",
+      "ok": true,
+      "evidencia": ""
+    },
+    {
+      "escenario": 8,
+      "caso": "Fallo dentro del servicio GPU y recuperación",
+      "entrada": "perrito sobre imagen SIN cara, luego nitidez válida",
+      "pasos": "POST → GET /api/jobs → POST",
+      "esperado": "422 NO_FACE, fila FAILED con métricas en null; la siguiente se completa",
+      "obtenido": "422 NO_FACE · fila FAILED: True (gpu_time_ms=None) · siguiente: 201 COMPLETED",
+      "ok": true,
+      "evidencia": ""
+    },
+    {
+      "escenario": 6,
+      "caso": "Permisos: B no puede editar ni borrar la publicación de A",
+      "entrada": "post de A",
+      "pasos": "B: PUT y DELETE /api/posts/{id} → A: GET",
+      "esperado": "403/404 para B y la publicación intacta",
+      "obtenido": "PUT 404 POST_NOT_FOUND · DELETE 404 POST_NOT_FOUND · caption intacto: True",
+      "ok": true,
+      "evidencia": ""
+    },
+    {
+      "escenario": 6,
+      "caso": "Tiempo real: A ve el like y el comentario de B sin recargar",
+      "entrada": "A conectado a GET /api/events (SSE); B da like y comenta",
+      "pasos": "B: POST like / POST comentario → A recibe eventos",
+      "esperado": "A recibe 'like' y 'comment_created' por SSE",
+      "obtenido": "like 200 → evento en 2411 ms (1 likes) · comentario 201 → evento en 2411 ms",
+      "ok": true,
+      "evidencia": "[{\"like_count\": 1, \"post_id\": \"f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07\", \"type\": \"like\", \"user_id\": \"1909abea-0811-4d62-89f6-1d5696168178\", \"liked\": true, \"_recibido\": \"2026-12-06T17:49:38.087415+00:00\"}, {\"post_id\": \"f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07\", \"type\": \"comment_created\", \"comment\": {\"id\": \"0d1b134a-0f51-4636-b4f4-165cf5db52b9\", \"post_id\": \"f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07\", \"user_id\": \"1909abea-0811-4d62-89f6-1d5696168178\", \"content\": \"¡Qué buen filtro! 👏 (E6)\", \"created_at\": \"2026-12-06T17:49:42.291614+00:00\", \"author\": {\"id\": \"1909abea-0811-4d62-89f6-1d5696168178\", \"username\": null, \"avatar_url\": null, \"display_name\": \"juan\"}}, \"_recibido\": \"2026-12-06T17:49:40.498557+00:00\"}]"
+    },
+    {
+      "escenario": 6,
+      "caso": "Borrado de comentarios",
+      "entrada": "comentario de B en post de A",
+      "pasos": "A intenta borrar → B borra el suyo",
+      "esperado": "Solo el autor del comentario puede borrarlo",
+      "obtenido": "A: 404 · B: 204",
+      "ok": true,
+      "evidencia": ""
+    },
+    {
+      "escenario": 6,
+      "caso": "El dueño sí puede editar y borrar",
+      "entrada": "post de A",
+      "pasos": "A: PUT y DELETE /api/posts/{id}",
+      "esperado": "200/204 y eventos post_updated / post_deleted",
+      "obtenido": "PUT 200 · DELETE 204 · eventos: True/True",
+      "ok": true,
+      "evidencia": ""
+    }
+  ],
+  "peticiones": [
+    {
+      "label": "health",
+      "method": "GET",
+      "path": "http://localhost:8080/api/health",
+      "status": 200,
+      "ms": 2058.9,
+      "response": {
+        "gpu": {
+          "status": "ok",
+          "cuda_error": null,
+          "device": {
+            "name": "NVIDIA GeForce GTX 1650",
+            "compute_capability": "7.5",
+            "total_memory_mb": 4095,
+            "driver_version": 12050
+          },
+          "pending": 0,
+          "max_pending": 4,
+          "limits": {
+            "max_upload_mb": 10.0,
+            "max_width": 4096,
+            "max_height": 4096
+          }
+        },
+        "status": "ok"
+      }
+    },
+    {
+      "label": "E2 job media",
+      "method": "POST",
+      "path": "http://localhost:8080/api/jobs",
+      "status": 201,
+      "ms": 3647.0,
+      "response": {
+        "result_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/f33170a2-4739-4353-a02f-c95f66b396d9.png",
+        "total_threads": 49152,
+        "created_at": "2026-12-06T17:48:32.404443+00:00",
+        "params": {
+          "radius": 7
+        },
+        "error": null,
+        "gpu_time_ms": 2.776,
+        "completed_at": "2026-12-06T17:48:29.577442+00:00",
+        "block_dim": [
+          16,
+          16,
+          1
+        ],
+        "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+        "filter_id": 1,
+        "grid_dim": [
+          16,
+          12,
+          1
+        ],
+        "original_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/sign/originals/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/f33170a2-4739-4353-a02f-c95f66b396d9.jpg?token=eyJraWQiOiI4Y2FkNDQ2Mi1kNGY4LTRiM2ItYmE2NC01YzdiMGYxMDExNjkiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJvcmlnaW5hbHMvNjViMmMxYWItYWQxMy00ZTNkLWI4ZjgtYmU1MjQyN2NlZTBmL2YzMzE3MGEyLTQ3MzktNDM1My1hMDJmLWM5NWY2NmIzOTZkOS5qcGciLCJzY29wZSI6ImRvd25sb2FkIiwiaWF0IjoxNzk2NTc5MzEyLCJleHAiOjE3OTY1ODI5MTJ9.nIT0PbQp4CH7soHrK4afNsZqhXm16fOYuNvBjr6ZaBs",
+        "width": 243,
+        "timings": {
+          "service_ms": 14.967,
+          "storage_ms": 672.99,
+          "db_ms": 199.84,
+          "queue_wait_ms": 0.102,
+          "gpu_call_ms": 21.13,
+          "gpu_time_ms": 2.776
+        },
+        "id": "f33170a2-4739-4353-a02f-c95f66b396d9",
+        "original_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/f33170a2-4739-4353-a02f-c95f66b396d9.jpg",
+        "result_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/f33170a2-4739-4353-a02f-c95f66b396d9.png",
+        "status": "COMPLETED",
+        "height": 183
+      }
+    },
+    {
+      "label": "E7 historial job",
+      "method": "GET",
+      "path": "http://localhost:8080/api/jobs/f33170a2-4739-4353-a02f-c95f66b396d9",
+      "status": 200,
+      "ms": 2425.0,
+      "response": {
+        "result_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/f33170a2-4739-4353-a02f-c95f66b396d9.png",
+        "total_threads": 49152,
+        "created_at": "2026-12-06T17:48:32.404443+00:00",
+        "filters": {
+          "name": "media",
+          "display_name": "Media"
+        },
+        "params": {
+          "radius": 7
+        },
+        "error": null,
+        "gpu_time_ms": 2.776,
+        "completed_at": "2026-12-06T17:48:29.577442+00:00",
+        "block_dim": [
+          16,
+          16,
+          1
+        ],
+        "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+        "filter_id": 1,
+        "grid_dim": [
+          16,
+          12,
+          1
+        ],
+        "original_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/sign/originals/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/f33170a2-4739-4353-a02f-c95f66b396d9.jpg?token=eyJraWQiOiI4Y2FkNDQ2Mi1kNGY4LTRiM2ItYmE2NC01YzdiMGYxMDExNjkiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJvcmlnaW5hbHMvNjViMmMxYWItYWQxMy00ZTNkLWI4ZjgtYmU1MjQyN2NlZTBmL2YzMzE3MGEyLTQ3MzktNDM1My1hMDJmLWM5NWY2NmIzOTZkOS5qcGciLCJzY29wZSI6ImRvd25sb2FkIiwiaWF0IjoxNzk2NTc5MzE1LCJleHAiOjE3OTY1ODI5MTV9.ZxIBmg5Ot12eFpdeTcthc5T1PPK0jjmakkL3LMShFEo",
+        "width": 243,
+        "id": "f33170a2-4739-4353-a02f-c95f66b396d9",
+        "original_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/f33170a2-4739-4353-a02f-c95f66b396d9.jpg",
+        "result_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/f33170a2-4739-4353-a02f-c95f66b396d9.png",
+        "status": "COMPLETED",
+        "height": 183
+      }
+    },
+    {
+      "label": "E4 job B",
+      "method": "POST",
+      "path": "http://localhost:8080/api/jobs",
+      "status": 201,
+      "ms": 3156.2,
+      "response": {
+        "result_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/1909abea-0811-4d62-89f6-1d5696168178/35d50e0d-0ca0-45b0-be8d-1dcc75e6338d.png",
+        "total_threads": 60928,
+        "created_at": "2026-12-06T17:48:39.091832+00:00",
+        "params": {
+          "amount": 3.0
+        },
+        "error": null,
+        "gpu_time_ms": 1.1125,
+        "completed_at": "2026-12-06T17:48:36.398497+00:00",
+        "block_dim": [
+          16,
+          16,
+          1
+        ],
+        "user_id": "1909abea-0811-4d62-89f6-1d5696168178",
+        "filter_id": 2,
+        "grid_dim": [
+          17,
+          14,
+          1
+        ],
+        "original_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/sign/originals/1909abea-0811-4d62-89f6-1d5696168178/35d50e0d-0ca0-45b0-be8d-1dcc75e6338d.jpg?token=eyJraWQiOiI4Y2FkNDQ2Mi1kNGY4LTRiM2ItYmE2NC01YzdiMGYxMDExNjkiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJvcmlnaW5hbHMvMTkwOWFiZWEtMDgxMS00ZDYyLTg5ZjYtMWQ1Njk2MTY4MTc4LzM1ZDUwZTBkLTBjYTAtNDViMC1iZThkLTFkY2M3NWU2MzM4ZC5qcGciLCJzY29wZSI6ImRvd25sb2FkIiwiaWF0IjoxNzk2NTc5MzE5LCJleHAiOjE3OTY1ODI5MTl9.1soOu9U5Z1NLmLtpC3FctyNdJ8eWFxEqqiyGE-DJUXE",
+        "width": 270,
+        "timings": {
+          "service_ms": 11.721,
+          "storage_ms": 543.27,
+          "db_ms": 176.07,
+          "queue_wait_ms": 0.101,
+          "gpu_call_ms": 18.32,
+          "gpu_time_ms": 1.1125
+        },
+        "id": "35d50e0d-0ca0-45b0-be8d-1dcc75e6338d",
+        "original_path": "1909abea-0811-4d62-89f6-1d5696168178/35d50e0d-0ca0-45b0-be8d-1dcc75e6338d.jpg",
+        "result_path": "1909abea-0811-4d62-89f6-1d5696168178/35d50e0d-0ca0-45b0-be8d-1dcc75e6338d.png",
+        "status": "COMPLETED",
+        "height": 210
+      }
+    },
+    {
+      "label": "E4 job A",
+      "method": "POST",
+      "path": "http://localhost:8080/api/jobs",
+      "status": 201,
+      "ms": 3767.5,
+      "response": {
+        "result_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/6f4c4977-eb8e-42f8-8927-0bcc6aade8ad.png",
+        "total_threads": 49152,
+        "created_at": "2026-12-06T17:48:39.72028+00:00",
+        "params": {
+          "gain": 4.0
+        },
+        "error": null,
+        "gpu_time_ms": 0.7859,
+        "completed_at": "2026-12-06T17:48:36.702392+00:00",
+        "block_dim": [
+          16,
+          16,
+          1
+        ],
+        "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+        "filter_id": 3,
+        "grid_dim": [
+          16,
+          12,
+          1
+        ],
+        "original_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/sign/originals/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/6f4c4977-eb8e-42f8-8927-0bcc6aade8ad.jpg?token=eyJraWQiOiI4Y2FkNDQ2Mi1kNGY4LTRiM2ItYmE2NC01YzdiMGYxMDExNjkiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJvcmlnaW5hbHMvNjViMmMxYWItYWQxMy00ZTNkLWI4ZjgtYmU1MjQyN2NlZTBmLzZmNGM0OTc3LWViOGUtNDJmOC04OTI3LTBiY2M2YWFkZThhZC5qcGciLCJzY29wZSI6ImRvd25sb2FkIiwiaWF0IjoxNzk2NTc5MzE5LCJleHAiOjE3OTY1ODI5MTl9.X8rJnYwcc6PwLJDxmfGPU6hjOywNFM-tECTDmFrym2o",
+        "width": 250,
+        "timings": {
+          "service_ms": 14.962,
+          "storage_ms": 872.2,
+          "db_ms": 173.34,
+          "queue_wait_ms": 0.069,
+          "gpu_call_ms": 20.14,
+          "gpu_time_ms": 0.7859
+        },
+        "id": "6f4c4977-eb8e-42f8-8927-0bcc6aade8ad",
+        "original_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/6f4c4977-eb8e-42f8-8927-0bcc6aade8ad.jpg",
+        "result_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/6f4c4977-eb8e-42f8-8927-0bcc6aade8ad.png",
+        "status": "COMPLETED",
+        "height": 190
+      }
+    },
+    {
+      "label": "E4 descarga A",
+      "method": "GET",
+      "path": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/6f4c4977-",
+      "status": 200,
+      "ms": 996.4,
+      "response": "<112360 bytes>"
+    },
+    {
+      "label": "E4 descarga B",
+      "method": "GET",
+      "path": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/1909abea-0811-4d62-89f6-1d5696168178/35d50e0d-",
+      "status": 200,
+      "ms": 1761.8,
+      "response": "<152074 bytes>"
+    },
+    {
+      "label": "E4 B consulta job de A",
+      "method": "GET",
+      "path": "http://localhost:8080/api/jobs/6f4c4977-eb8e-42f8-8927-0bcc6aade8ad",
+      "status": 404,
+      "ms": 2199.4,
+      "response": {
+        "detail": "Trabajo no encontrado",
+        "metrics": null,
+        "error": "JOB_NOT_FOUND",
+        "status": "FAILED"
+      }
+    },
+    {
+      "label": "E4 job B",
+      "method": "POST",
+      "path": "http://localhost:8080/api/jobs",
+      "status": 201,
+      "ms": 3056.2,
+      "response": {
+        "result_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/1909abea-0811-4d62-89f6-1d5696168178/fd2d38d9-fef9-4f1f-816f-4365b2a3e43c.png",
+        "total_threads": 60928,
+        "created_at": "2026-12-06T17:48:46.126739+00:00",
+        "params": {
+          "amount": 3.0
+        },
+        "error": null,
+        "gpu_time_ms": 0.7524,
+        "completed_at": "2026-12-06T17:48:43.528543+00:00",
+        "block_dim": [
+          16,
+          16,
+          1
+        ],
+        "user_id": "1909abea-0811-4d62-89f6-1d5696168178",
+        "filter_id": 2,
+        "grid_dim": [
+          17,
+          14,
+          1
+        ],
+        "original_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/sign/originals/1909abea-0811-4d62-89f6-1d5696168178/fd2d38d9-fef9-4f1f-816f-4365b2a3e43c.jpg?token=eyJraWQiOiI4Y2FkNDQ2Mi1kNGY4LTRiM2ItYmE2NC01YzdiMGYxMDExNjkiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJvcmlnaW5hbHMvMTkwOWFiZWEtMDgxMS00ZDYyLTg5ZjYtMWQ1Njk2MTY4MTc4L2ZkMmQzOGQ5LWZlZjktNGYxZi04MTZmLTQzNjViMmEzZTQzYy5qcGciLCJzY29wZSI6ImRvd25sb2FkIiwiaWF0IjoxNzk2NTc5MzI2LCJleHAiOjE3OTY1ODI5MjZ9.Y_9jrWNgGLaCv1c6z4lLDvMdgRUic4dpkjKZ67S3cb4",
+        "width": 271,
+        "timings": {
+          "service_ms": 11.271,
+          "storage_ms": 456.11,
+          "db_ms": 169.1,
+          "queue_wait_ms": 0.115,
+          "gpu_call_ms": 19.33,
+          "gpu_time_ms": 0.7524
+        },
+        "id": "fd2d38d9-fef9-4f1f-816f-4365b2a3e43c",
+        "original_path": "1909abea-0811-4d62-89f6-1d5696168178/fd2d38d9-fef9-4f1f-816f-4365b2a3e43c.jpg",
+        "result_path": "1909abea-0811-4d62-89f6-1d5696168178/fd2d38d9-fef9-4f1f-816f-4365b2a3e43c.png",
+        "status": "COMPLETED",
+        "height": 211
+      }
+    },
+    {
+      "label": "E4 job A",
+      "method": "POST",
+      "path": "http://localhost:8080/api/jobs",
+      "status": 201,
+      "ms": 3357.9,
+      "response": {
+        "result_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/3d11ea39-ae51-4bfd-b50a-f8dc0f7eb8e3.png",
+        "total_threads": 49152,
+        "created_at": "2026-12-06T17:48:46.429321+00:00",
+        "params": {
+          "gain": 4.0
+        },
+        "error": null,
+        "gpu_time_ms": 0.7697,
+        "completed_at": "2026-12-06T17:48:43.544002+00:00",
+        "block_dim": [
+          16,
+          16,
+          1
+        ],
+        "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+        "filter_id": 3,
+        "grid_dim": [
+          16,
+          12,
+          1
+        ],
+        "original_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/sign/originals/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/3d11ea39-ae51-4bfd-b50a-f8dc0f7eb8e3.jpg?token=eyJraWQiOiI4Y2FkNDQ2Mi1kNGY4LTRiM2ItYmE2NC01YzdiMGYxMDExNjkiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJvcmlnaW5hbHMvNjViMmMxYWItYWQxMy00ZTNkLWI4ZjgtYmU1MjQyN2NlZTBmLzNkMTFlYTM5LWFlNTEtNGJmZC1iNTBhLWY4ZGMwZjdlYjhlMy5qcGciLCJzY29wZSI6ImRvd25sb2FkIiwiaWF0IjoxNzk2NTc5MzI2LCJleHAiOjE3OTY1ODI5MjZ9.Q6M6YrCXNIpEqUfc4dkkJLOjRcJvBIqm4hvAD1pzkv8",
+        "width": 251,
+        "timings": {
+          "service_ms": 16.38,
+          "storage_ms": 744.8,
+          "db_ms": 165.26,
+          "queue_wait_ms": 0.049,
+          "gpu_call_ms": 22.86,
+          "gpu_time_ms": 0.7697
+        },
+        "id": "3d11ea39-ae51-4bfd-b50a-f8dc0f7eb8e3",
+        "original_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/3d11ea39-ae51-4bfd-b50a-f8dc0f7eb8e3.jpg",
+        "result_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/3d11ea39-ae51-4bfd-b50a-f8dc0f7eb8e3.png",
+        "status": "COMPLETED",
+        "height": 191
+      }
+    },
+    {
+      "label": "E4 descarga A",
+      "method": "GET",
+      "path": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/3d11ea39-",
+      "status": 200,
+      "ms": 875.6,
+      "response": "<114143 bytes>"
+    },
+    {
+      "label": "E4 descarga B",
+      "method": "GET",
+      "path": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/1909abea-0811-4d62-89f6-1d5696168178/fd2d38d9-",
+      "status": 200,
+      "ms": 1589.9,
+      "response": "<151916 bytes>"
+    },
+    {
+      "label": "E4 B consulta job de A",
+      "method": "GET",
+      "path": "http://localhost:8080/api/jobs/3d11ea39-ae51-4bfd-b50a-f8dc0f7eb8e3",
+      "status": 404,
+      "ms": 2235.5,
+      "response": {
+        "detail": "Trabajo no encontrado",
+        "metrics": null,
+        "error": "JOB_NOT_FOUND",
+        "status": "FAILED"
+      }
+    },
+    {
+      "label": "E4 job A",
+      "method": "POST",
+      "path": "http://localhost:8080/api/jobs",
+      "status": 201,
+      "ms": 3460.8,
+      "response": {
+        "result_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/61433d5f-c1bc-4c6b-b627-3b6c44b414d1.png",
+        "total_threads": 49152,
+        "created_at": "2026-12-06T17:48:53.427374+00:00",
+        "params": {
+          "gain": 4.0
+        },
+        "error": null,
+        "gpu_time_ms": 0.865,
+        "completed_at": "2026-12-06T17:48:50.394727+00:00",
+        "block_dim": [
+          16,
+          16,
+          1
+        ],
+        "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+        "filter_id": 3,
+        "grid_dim": [
+          16,
+          12,
+          1
+        ],
+        "original_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/sign/originals/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/61433d5f-c1bc-4c6b-b627-3b6c44b414d1.jpg?token=eyJraWQiOiI4Y2FkNDQ2Mi1kNGY4LTRiM2ItYmE2NC01YzdiMGYxMDExNjkiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJvcmlnaW5hbHMvNjViMmMxYWItYWQxMy00ZTNkLWI4ZjgtYmU1MjQyN2NlZTBmLzYxNDMzZDVmLWMxYmMtNGM2Yi1iNjI3LTNiNmM0NGI0MTRkMS5qcGciLCJzY29wZSI6ImRvd25sb2FkIiwiaWF0IjoxNzk2NTc5MzMzLCJleHAiOjE3OTY1ODI5MzN9.YijXXtfqrjNt-08A1vqrYuARttzx9tXKigh_NoQRLRw",
+        "width": 252,
+        "timings": {
+          "service_ms": 18.2,
+          "storage_ms": 892.63,
+          "db_ms": 165.25,
+          "queue_wait_ms": 1.037,
+          "gpu_call_ms": 25.11,
+          "gpu_time_ms": 0.865
+        },
+        "id": "61433d5f-c1bc-4c6b-b627-3b6c44b414d1",
+        "original_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/61433d5f-c1bc-4c6b-b627-3b6c44b414d1.jpg",
+        "result_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/61433d5f-c1bc-4c6b-b627-3b6c44b414d1.png",
+        "status": "COMPLETED",
+        "height": 192
+      }
+    },
+    {
+      "label": "E4 job B",
+      "method": "POST",
+      "path": "http://localhost:8080/api/jobs",
+      "status": 201,
+      "ms": 3513.4,
+      "response": {
+        "result_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/1909abea-0811-4d62-89f6-1d5696168178/fe0ded97-e498-42fa-a8b2-3404ef2d7e13.png",
+        "total_threads": 60928,
+        "created_at": "2026-12-06T17:48:53.442969+00:00",
+        "params": {
+          "amount": 3.0
+        },
+        "error": null,
+        "gpu_time_ms": 0.1431,
+        "completed_at": "2026-12-06T17:48:50.393276+00:00",
+        "block_dim": [
+          16,
+          16,
+          1
+        ],
+        "user_id": "1909abea-0811-4d62-89f6-1d5696168178",
+        "filter_id": 2,
+        "grid_dim": [
+          17,
+          14,
+          1
+        ],
+        "original_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/sign/originals/1909abea-0811-4d62-89f6-1d5696168178/fe0ded97-e498-42fa-a8b2-3404ef2d7e13.jpg?token=eyJraWQiOiI4Y2FkNDQ2Mi1kNGY4LTRiM2ItYmE2NC01YzdiMGYxMDExNjkiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJvcmlnaW5hbHMvMTkwOWFiZWEtMDgxMS00ZDYyLTg5ZjYtMWQ1Njk2MTY4MTc4L2ZlMGRlZDk3LWU0OTgtNDJmYS1hOGIyLTM0MDRlZjJkN2UxMy5qcGciLCJzY29wZSI6ImRvd25sb2FkIiwiaWF0IjoxNzk2NTc5MzMzLCJleHAiOjE3OTY1ODI5MzN9.qgAaJ7KtAFj8T0bCjXipSLtW1Ug9EiSqd76o8_gjr2I",
+        "width": 272,
+        "timings": {
+          "service_ms": 11.223,
+          "storage_ms": 908.35,
+          "db_ms": 166.76,
+          "queue_wait_ms": 0.577,
+          "gpu_call_ms": 20.42,
+          "gpu_time_ms": 0.1431
+        },
+        "id": "fe0ded97-e498-42fa-a8b2-3404ef2d7e13",
+        "original_path": "1909abea-0811-4d62-89f6-1d5696168178/fe0ded97-e498-42fa-a8b2-3404ef2d7e13.jpg",
+        "result_path": "1909abea-0811-4d62-89f6-1d5696168178/fe0ded97-e498-42fa-a8b2-3404ef2d7e13.png",
+        "status": "COMPLETED",
+        "height": 212
+      }
+    },
+    {
+      "label": "E4 descarga B",
+      "method": "GET",
+      "path": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/1909abea-0811-4d62-89f6-1d5696168178/fe0ded97-",
+      "status": 200,
+      "ms": 1246.2,
+      "response": "<154825 bytes>"
+    },
+    {
+      "label": "E4 descarga A",
+      "method": "GET",
+      "path": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/61433d5f-",
+      "status": 200,
+      "ms": 2201.4,
+      "response": "<114558 bytes>"
+    },
+    {
+      "label": "E4 B consulta job de A",
+      "method": "GET",
+      "path": "http://localhost:8080/api/jobs/61433d5f-c1bc-4c6b-b627-3b6c44b414d1",
+      "status": 404,
+      "ms": 2215.6,
+      "response": {
+        "detail": "Trabajo no encontrado",
+        "metrics": null,
+        "error": "JOB_NOT_FOUND",
+        "status": "FAILED"
+      }
+    },
+    {
+      "label": "E5 txt renombrado",
+      "method": "POST",
+      "path": "http://localhost:8080/api/jobs",
+      "status": 400,
+      "ms": 2439.2,
+      "response": {
+        "detail": "Formato no soportado o archivo corrupto/falso. Se aceptan PNG, JPEG y WEBP (por cabecera real).",
+        "metrics": null,
+        "error": "INVALID_IMAGE",
+        "status": "FAILED"
+      }
+    },
+    {
+      "label": "E5 11 MB",
+      "method": "POST",
+      "path": "http://localhost:8080/api/jobs",
+      "status": 413,
+      "ms": 2150.8,
+      "response": {
+        "detail": "El archivo excede el tamaño máximo permitido",
+        "metrics": null,
+        "error": "FILE_TOO_LARGE",
+        "status": "FAILED"
+      }
+    },
+    {
+      "label": "E5 filtro inexistente",
+      "method": "POST",
+      "path": "http://localhost:8080/api/jobs",
+      "status": 422,
+      "ms": 2259.5,
+      "response": {
+        "detail": "Filtro 'filtro_que_no_existe' no existe",
+        "metrics": null,
+        "error": "INVALID_FILTER",
+        "status": "FAILED"
+      }
+    },
+    {
+      "label": "E5 parámetro fuera de rango",
+      "method": "POST",
+      "path": "http://localhost:8080/api/jobs",
+      "status": 422,
+      "ms": 2421.6,
+      "response": {
+        "detail": "'radius'=99 fuera de rango [1, 7]",
+        "metrics": null,
+        "error": "INVALID_PARAMS",
+        "status": "FAILED"
+      }
+    },
+    {
+      "label": "E5 sin token",
+      "method": "GET",
+      "path": "http://localhost:8080/api/jobs",
+      "status": 401,
+      "ms": 2065.0,
+      "response": "<0 bytes>"
+    },
+    {
+      "label": "E8 fallo provocado",
+      "method": "POST",
+      "path": "http://localhost:8080/api/jobs",
+      "status": 400,
+      "ms": 2497.1,
+      "response": {
+        "detail": "Formato no soportado o archivo corrupto/falso. Se aceptan PNG, JPEG y WEBP (por cabecera real).",
+        "metrics": null,
+        "error": "INVALID_IMAGE",
+        "status": "FAILED"
+      }
+    },
+    {
+      "label": "E8 solicitud válida posterior",
+      "method": "POST",
+      "path": "http://localhost:8080/api/jobs",
+      "status": 201,
+      "ms": 3218.6,
+      "response": {
+        "result_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/766671fa-7f4c-4c5b-b4b5-c71ec1f2f63e.png",
+        "total_threads": 49152,
+        "created_at": "2026-12-06T17:49:14.899622+00:00",
+        "params": {
+          "radius": 7
+        },
+        "error": null,
+        "gpu_time_ms": 2.791,
+        "completed_at": "2026-12-06T17:49:12.1482+00:00",
+        "block_dim": [
+          16,
+          16,
+          1
+        ],
+        "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+        "filter_id": 1,
+        "grid_dim": [
+          16,
+          12,
+          1
+        ],
+        "original_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/sign/originals/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/766671fa-7f4c-4c5b-b4b5-c71ec1f2f63e.jpg?token=eyJraWQiOiI4Y2FkNDQ2Mi1kNGY4LTRiM2ItYmE2NC01YzdiMGYxMDExNjkiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJvcmlnaW5hbHMvNjViMmMxYWItYWQxMy00ZTNkLWI4ZjgtYmU1MjQyN2NlZTBmLzc2NjY3MWZhLTdmNGMtNGM1Yi1iNGI1LWM3MWVjMWYyZjYzZS5qcGciLCJzY29wZSI6ImRvd25sb2FkIiwiaWF0IjoxNzk2NTc5MzU1LCJleHAiOjE3OTY1ODI5NTV9.wfqeJCsClHcVrR4YJfaeLfrxmbsNYKXLPWipY-1mIE8",
+        "width": 245,
+        "timings": {
+          "service_ms": 13.2,
+          "storage_ms": 605.56,
+          "db_ms": 173.75,
+          "queue_wait_ms": 0.088,
+          "gpu_call_ms": 18.97,
+          "gpu_time_ms": 2.791
+        },
+        "id": "766671fa-7f4c-4c5b-b4b5-c71ec1f2f63e",
+        "original_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/766671fa-7f4c-4c5b-b4b5-c71ec1f2f63e.jpg",
+        "result_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/766671fa-7f4c-4c5b-b4b5-c71ec1f2f63e.png",
+        "status": "COMPLETED",
+        "height": 185
+      }
+    },
+    {
+      "label": "E8 historial",
+      "method": "GET",
+      "path": "http://localhost:8080/api/jobs?limit=20",
+      "status": 200,
+      "ms": 2253.9,
+      "response": [
+        {
+          "result_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/766671fa-7f4c-4c5b-b4b5-c71ec1f2f63e.png",
+          "total_threads": 49152,
+          "created_at": "2026-12-06T17:49:14.899622+00:00",
+          "filters": {
+            "name": "media",
+            "display_name": "Media"
+          },
+          "params": {
+            "radius": 7
+          },
+          "error": null,
+          "gpu_time_ms": 2.791,
+          "completed_at": "2026-12-06T17:49:12.1482+00:00",
+          "block_dim": [
+            16,
+            16,
+            1
+          ],
+          "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+          "filter_id": 1,
+          "grid_dim": [
+            16,
+            12,
+            1
+          ],
+          "width": 245,
+          "id": "766671fa-7f4c-4c5b-b4b5-c71ec1f2f63e",
+          "original_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/766671fa-7f4c-4c5b-b4b5-c71ec1f2f63e.jpg",
+          "result_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/766671fa-7f4c-4c5b-b4b5-c71ec1f2f63e.png",
+          "status": "COMPLETED",
+          "height": 185
+        },
+        {
+          "total_threads": null,
+          "created_at": "2026-12-06T17:49:11.846612+00:00",
+          "filters": {
+            "name": "media",
+            "display_name": "Media"
+          },
+          "params": {},
+          "error": "INVALID_IMAGE: Formato no soportado o archivo corrupto/falso. Se aceptan PNG, JPEG y WEBP (por cabecera real).",
+          "gpu_time_ms": null,
+          "completed_at": "2026-12-06T17:49:09.700087+00:00",
+          "block_dim": null,
+          "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+          "filter_id": 1,
+          "grid_dim": null,
+          "width": null,
+          "id": "a8de9357-1f17-44b7-9554-07fe1a8910de",
+          "original_path": null,
+          "result_path": null,
+          "status": "FAILED",
+          "height": null
+        },
+        {
+          "total_threads": null,
+          "created_at": "2026-12-06T17:49:07.299522+00:00",
+          "filters": {
+            "name": "media",
+            "display_name": "Media"
+          },
+          "params": {},
+          "error": "INVALID_PARAMS: 'radius'=99 fuera de rango [1, 7]",
+          "gpu_time_ms": null,
+          "completed_at": "2026-12-06T17:49:05.154273+00:00",
+          "block_dim": null,
+          "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+          "filter_id": 1,
+          "grid_dim": null,
+          "width": null,
+          "id": "0ede185d-b164-422d-bfb6-2b0fbcc57811",
+          "original_path": null,
+          "result_path": null,
+          "status": "FAILED",
+          "height": null
+        },
+        {
+          "total_threads": null,
+          "created_at": "2026-12-06T17:49:00.455703+00:00",
+          "filters": {
+            "name": "media",
+            "display_name": "Media"
+          },
+          "params": {},
+          "error": "INVALID_IMAGE: Formato no soportado o archivo corrupto/falso. Se aceptan PNG, JPEG y WEBP (por cabecera real).",
+          "gpu_time_ms": null,
+          "completed_at": "2026-12-06T17:48:58.296923+00:00",
+          "block_dim": null,
+          "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+          "filter_id": 1,
+          "grid_dim": null,
+          "width": null,
+          "id": "8c06cd76-93ee-4152-a24c-f0befe9da3a8",
+          "original_path": null,
+          "result_path": null,
+          "status": "FAILED",
+          "height": null
+        },
+        {
+          "result_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/61433d5f-c1bc-4c6b-b627-3b6c44b414d1.png",
+          "total_threads": 49152,
+          "created_at": "2026-12-06T17:48:53.427374+00:00",
+          "filters": {
+            "name": "laplaciano",
+            "display_name": "Laplaciano"
+          },
+          "params": {
+            "gain": 4.0
+          },
+          "error": null,
+          "gpu_time_ms": 0.865,
+          "completed_at": "2026-12-06T17:48:50.394727+00:00",
+          "block_dim": [
+            16,
+            16,
+            1
+          ],
+          "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+          "filter_id": 3,
+          "grid_dim": [
+            16,
+            12,
+            1
+          ],
+          "width": 252,
+          "id": "61433d5f-c1bc-4c6b-b627-3b6c44b414d1",
+          "original_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/61433d5f-c1bc-4c6b-b627-3b6c44b414d1.jpg",
+          "result_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/61433d5f-c1bc-4c6b-b627-3b6c44b414d1.png",
+          "status": "COMPLETED",
+          "height": 192
+        }
+      ]
+    },
+    {
+      "label": "E8 sin cara (falla en servicio GPU)",
+      "method": "POST",
+      "path": "http://localhost:8080/api/jobs",
+      "status": 422,
+      "ms": 2492.9,
+      "response": {
+        "detail": "No se detectó ninguna cara de frente. Usa una foto con la cara visible y bien iluminada.",
+        "metrics": null,
+        "error": "NO_FACE",
+        "status": "FAILED"
+      }
+    },
+    {
+      "label": "E8 historial tras NO_FACE",
+      "method": "GET",
+      "path": "http://localhost:8080/api/jobs?limit=5",
+      "status": 200,
+      "ms": 2285.8,
+      "response": [
+        {
+          "total_threads": null,
+          "created_at": "2026-12-06T17:49:19.82928+00:00",
+          "filters": {
+            "name": "perrito",
+            "display_name": "Perrito"
+          },
+          "params": {},
+          "error": "NO_FACE: No se detectó ninguna cara de frente. Usa una foto con la cara visible y bien iluminada.",
+          "gpu_time_ms": null,
+          "completed_at": "2026-12-06T17:49:17.681553+00:00",
+          "block_dim": null,
+          "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+          "filter_id": 4,
+          "grid_dim": null,
+          "width": null,
+          "id": "4ba01e22-ad33-4748-87d6-ed0c826321db",
+          "original_path": null,
+          "result_path": null,
+          "status": "FAILED",
+          "height": null
+        },
+        {
+          "result_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/766671fa-7f4c-4c5b-b4b5-c71ec1f2f63e.png",
+          "total_threads": 49152,
+          "created_at": "2026-12-06T17:49:14.899622+00:00",
+          "filters": {
+            "name": "media",
+            "display_name": "Media"
+          },
+          "params": {
+            "radius": 7
+          },
+          "error": null,
+          "gpu_time_ms": 2.791,
+          "completed_at": "2026-12-06T17:49:12.1482+00:00",
+          "block_dim": [
+            16,
+            16,
+            1
+          ],
+          "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+          "filter_id": 1,
+          "grid_dim": [
+            16,
+            12,
+            1
+          ],
+          "width": 245,
+          "id": "766671fa-7f4c-4c5b-b4b5-c71ec1f2f63e",
+          "original_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/766671fa-7f4c-4c5b-b4b5-c71ec1f2f63e.jpg",
+          "result_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/766671fa-7f4c-4c5b-b4b5-c71ec1f2f63e.png",
+          "status": "COMPLETED",
+          "height": 185
+        },
+        {
+          "total_threads": null,
+          "created_at": "2026-12-06T17:49:11.846612+00:00",
+          "filters": {
+            "name": "media",
+            "display_name": "Media"
+          },
+          "params": {},
+          "error": "INVALID_IMAGE: Formato no soportado o archivo corrupto/falso. Se aceptan PNG, JPEG y WEBP (por cabecera real).",
+          "gpu_time_ms": null,
+          "completed_at": "2026-12-06T17:49:09.700087+00:00",
+          "block_dim": null,
+          "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+          "filter_id": 1,
+          "grid_dim": null,
+          "width": null,
+          "id": "a8de9357-1f17-44b7-9554-07fe1a8910de",
+          "original_path": null,
+          "result_path": null,
+          "status": "FAILED",
+          "height": null
+        },
+        {
+          "total_threads": null,
+          "created_at": "2026-12-06T17:49:07.299522+00:00",
+          "filters": {
+            "name": "media",
+            "display_name": "Media"
+          },
+          "params": {},
+          "error": "INVALID_PARAMS: 'radius'=99 fuera de rango [1, 7]",
+          "gpu_time_ms": null,
+          "completed_at": "2026-12-06T17:49:05.154273+00:00",
+          "block_dim": null,
+          "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+          "filter_id": 1,
+          "grid_dim": null,
+          "width": null,
+          "id": "0ede185d-b164-422d-bfb6-2b0fbcc57811",
+          "original_path": null,
+          "result_path": null,
+          "status": "FAILED",
+          "height": null
+        },
+        {
+          "total_threads": null,
+          "created_at": "2026-12-06T17:49:00.455703+00:00",
+          "filters": {
+            "name": "media",
+            "display_name": "Media"
+          },
+          "params": {},
+          "error": "INVALID_IMAGE: Formato no soportado o archivo corrupto/falso. Se aceptan PNG, JPEG y WEBP (por cabecera real).",
+          "gpu_time_ms": null,
+          "completed_at": "2026-12-06T17:48:58.296923+00:00",
+          "block_dim": null,
+          "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+          "filter_id": 1,
+          "grid_dim": null,
+          "width": null,
+          "id": "8c06cd76-93ee-4152-a24c-f0befe9da3a8",
+          "original_path": null,
+          "result_path": null,
+          "status": "FAILED",
+          "height": null
+        }
+      ]
+    },
+    {
+      "label": "E8 válida tras fallo GPU",
+      "method": "POST",
+      "path": "http://localhost:8080/api/jobs",
+      "status": 201,
+      "ms": 3396.1,
+      "response": {
+        "result_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/86f907eb-f48c-485c-8980-e3545e628732.png",
+        "total_threads": 49152,
+        "created_at": "2026-12-06T17:49:25.830244+00:00",
+        "params": {
+          "amount": 3.0
+        },
+        "error": null,
+        "gpu_time_ms": 0.7748,
+        "completed_at": "2026-12-06T17:49:22.887969+00:00",
+        "block_dim": [
+          16,
+          16,
+          1
+        ],
+        "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+        "filter_id": 2,
+        "grid_dim": [
+          16,
+          12,
+          1
+        ],
+        "original_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/sign/originals/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/86f907eb-f48c-485c-8980-e3545e628732.jpg?token=eyJraWQiOiI4Y2FkNDQ2Mi1kNGY4LTRiM2ItYmE2NC01YzdiMGYxMDExNjkiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJvcmlnaW5hbHMvNjViMmMxYWItYWQxMy00ZTNkLWI4ZjgtYmU1MjQyN2NlZTBmLzg2ZjkwN2ViLWY0OGMtNDg1Yy04OTgwLWUzNTQ1ZTYyODczMi5qcGciLCJzY29wZSI6ImRvd25sb2FkIiwiaWF0IjoxNzk2NTc5MzY2LCJleHAiOjE3OTY1ODI5NjZ9.biF8vfrh2i3MQI2HGUM4GWY4303M-OjLpJdi_888ys8",
+        "width": 245,
+        "timings": {
+          "service_ms": 9.627,
+          "storage_ms": 795.76,
+          "db_ms": 173.35,
+          "queue_wait_ms": 0.055,
+          "gpu_call_ms": 15.6,
+          "gpu_time_ms": 0.7748
+        },
+        "id": "86f907eb-f48c-485c-8980-e3545e628732",
+        "original_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/86f907eb-f48c-485c-8980-e3545e628732.jpg",
+        "result_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/86f907eb-f48c-485c-8980-e3545e628732.png",
+        "status": "COMPLETED",
+        "height": 185
+      }
+    },
+    {
+      "label": "E6 A publica",
+      "method": "POST",
+      "path": "http://localhost:8080/api/posts",
+      "status": 201,
+      "ms": 2644.9,
+      "response": {
+        "comment_count": 0,
+        "result_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/f33170a2-4739-4353-a02f-c95f66b396d9.png",
+        "like_count": 0,
+        "author": {
+          "id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+          "username": null,
+          "avatar_url": null,
+          "display_name": "johnny"
+        },
+        "caption": "Prueba funcional E6",
+        "created_at": "2026-12-06T17:49:30.335087+00:00",
+        "is_mine": true,
+        "updated_at": null,
+        "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+        "job_id": "f33170a2-4739-4353-a02f-c95f66b396d9",
+        "liked_by_me": false,
+        "id": "f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07",
+        "job": {
+          "width": 243,
+          "height": 183,
+          "params": {
+            "radius": 7
+          },
+          "filters": {
+            "name": "media",
+            "display_name": "Media"
+          },
+          "grid_dim": [
+            16,
+            12,
+            1
+          ],
+          "block_dim": [
+            16,
+            16,
+            1
+          ],
+          "gpu_time_ms": 2.776,
+          "result_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/f33170a2-4739-4353-a02f-c95f66b396d9.png",
+          "total_threads": 49152
+        }
+      }
+    },
+    {
+      "label": "E6 B edita post de A",
+      "method": "PUT",
+      "path": "http://localhost:8080/api/posts/f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07",
+      "status": 404,
+      "ms": 2242.3,
+      "response": {
+        "detail": "Publicación no encontrada o no es tuya",
+        "metrics": null,
+        "error": "POST_NOT_FOUND",
+        "status": "FAILED"
+      }
+    },
+    {
+      "label": "E6 B borra post de A",
+      "method": "DELETE",
+      "path": "http://localhost:8080/api/posts/f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07",
+      "status": 404,
+      "ms": 2243.8,
+      "response": {
+        "detail": "Publicación no encontrada o no es tuya",
+        "metrics": null,
+        "error": "POST_NOT_FOUND",
+        "status": "FAILED"
+      }
+    },
+    {
+      "label": "E6 A verifica su post",
+      "method": "GET",
+      "path": "http://localhost:8080/api/posts/f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07",
+      "status": 200,
+      "ms": 2435.2,
+      "response": {
+        "comment_count": 0,
+        "result_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/f33170a2-4739-4353-a02f-c95f66b396d9.png",
+        "like_count": 0,
+        "author": {
+          "id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+          "username": null,
+          "avatar_url": null,
+          "display_name": "johnny"
+        },
+        "caption": "Prueba funcional E6",
+        "created_at": "2026-12-06T17:49:30.335087+00:00",
+        "is_mine": true,
+        "updated_at": null,
+        "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+        "job_id": "f33170a2-4739-4353-a02f-c95f66b396d9",
+        "liked_by_me": false,
+        "id": "f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07",
+        "job": {
+          "width": 243,
+          "height": 183,
+          "params": {
+            "radius": 7
+          },
+          "filters": {
+            "name": "media",
+            "display_name": "Media"
+          },
+          "grid_dim": [
+            16,
+            12,
+            1
+          ],
+          "block_dim": [
+            16,
+            16,
+            1
+          ],
+          "gpu_time_ms": 2.776,
+          "result_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/f33170a2-4739-4353-a02f-c95f66b396d9.png",
+          "total_threads": 49152
+        }
+      }
+    },
+    {
+      "label": "E6 B da like",
+      "method": "POST",
+      "path": "http://localhost:8080/api/posts/f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07/like",
+      "status": 200,
+      "ms": 2411.0,
+      "response": {
+        "like_count": 1,
+        "post_id": "f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07",
+        "liked": true
+      }
+    },
+    {
+      "label": "E6 B comenta",
+      "method": "POST",
+      "path": "http://localhost:8080/api/posts/f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07/comments",
+      "status": 201,
+      "ms": 2411.2,
+      "response": {
+        "id": "0d1b134a-0f51-4636-b4f4-165cf5db52b9",
+        "post_id": "f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07",
+        "user_id": "1909abea-0811-4d62-89f6-1d5696168178",
+        "content": "¡Qué buen filtro! 👏 (E6)",
+        "created_at": "2026-12-06T17:49:42.291614+00:00",
+        "author": {
+          "id": "1909abea-0811-4d62-89f6-1d5696168178",
+          "username": null,
+          "avatar_url": null,
+          "display_name": "juan"
+        }
+      }
+    },
+    {
+      "label": "E6 A (dueño del post) intenta borrar comentario de B",
+      "method": "DELETE",
+      "path": "http://localhost:8080/api/comments/0d1b134a-0f51-4636-b4f4-165cf5db52b9",
+      "status": 404,
+      "ms": 2199.3,
+      "response": {
+        "detail": "Comentario no encontrado o no es tuyo",
+        "metrics": null,
+        "error": "COMMENT_NOT_FOUND",
+        "status": "FAILED"
+      }
+    },
+    {
+      "label": "E6 B borra su comentario",
+      "method": "DELETE",
+      "path": "http://localhost:8080/api/comments/0d1b134a-0f51-4636-b4f4-165cf5db52b9",
+      "status": 204,
+      "ms": 2205.9,
+      "response": "<0 bytes>"
+    },
+    {
+      "label": "E6 A edita su post",
+      "method": "PUT",
+      "path": "http://localhost:8080/api/posts/f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07",
+      "status": 200,
+      "ms": 2581.4,
+      "response": {
+        "comment_count": 0,
+        "result_url": "https://hqvzaxqpxdmvznjugnwu.supabase.co/storage/v1/object/public/results/65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/f33170a2-4739-4353-a02f-c95f66b396d9.png",
+        "like_count": 1,
+        "author": {
+          "id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+          "username": null,
+          "avatar_url": null,
+          "display_name": "johnny"
+        },
+        "caption": "Editado por su dueño",
+        "created_at": "2026-12-06T17:49:30.335087+00:00",
+        "is_mine": true,
+        "updated_at": "2026-12-06T17:49:46.941987+00:00",
+        "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+        "job_id": "f33170a2-4739-4353-a02f-c95f66b396d9",
+        "liked_by_me": false,
+        "id": "f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07",
+        "job": {
+          "width": 243,
+          "height": 183,
+          "params": {
+            "radius": 7
+          },
+          "filters": {
+            "name": "media",
+            "display_name": "Media"
+          },
+          "grid_dim": [
+            16,
+            12,
+            1
+          ],
+          "block_dim": [
+            16,
+            16,
+            1
+          ],
+          "gpu_time_ms": 2.776,
+          "result_path": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f/f33170a2-4739-4353-a02f-c95f66b396d9.png",
+          "total_threads": 49152
+        }
+      }
+    },
+    {
+      "label": "E6 A borra su post",
+      "method": "DELETE",
+      "path": "http://localhost:8080/api/posts/f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07",
+      "status": 204,
+      "ms": 2208.4,
+      "response": "<0 bytes>"
+    }
+  ],
+  "eventos_sse_A": [
+    {
+      "post_id": "f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07",
+      "type": "post_created",
+      "user_id": "65b2c1ab-ad13-4e3d-b8f8-be52427cee0f",
+      "_recibido": "2026-12-06T17:49:28.754420+00:00"
+    },
+    {
+      "like_count": 1,
+      "post_id": "f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07",
+      "type": "like",
+      "user_id": "1909abea-0811-4d62-89f6-1d5696168178",
+      "liked": true,
+      "_recibido": "2026-12-06T17:49:38.087415+00:00"
+    },
+    {
+      "post_id": "f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07",
+      "type": "comment_created",
+      "comment": {
+        "id": "0d1b134a-0f51-4636-b4f4-165cf5db52b9",
+        "post_id": "f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07",
+        "user_id": "1909abea-0811-4d62-89f6-1d5696168178",
+        "content": "¡Qué buen filtro! 👏 (E6)",
+        "created_at": "2026-12-06T17:49:42.291614+00:00",
+        "author": {
+          "id": "1909abea-0811-4d62-89f6-1d5696168178",
+          "username": null,
+          "avatar_url": null,
+          "display_name": "juan"
+        }
+      },
+      "_recibido": "2026-12-06T17:49:40.498557+00:00"
+    },
+    {
+      "post_id": "f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07",
+      "comment_id": "0d1b134a-0f51-4636-b4f4-165cf5db52b9",
+      "type": "comment_deleted",
+      "_recibido": "2026-12-06T17:49:44.904142+00:00"
+    },
+    {
+      "post_id": "f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07",
+      "type": "post_updated",
+      "caption": "Editado por su dueño",
+      "_recibido": "2026-12-06T17:49:47.486003+00:00"
+    },
+    {
+      "post_id": "f27f8f54-7bfa-4a9c-ba6c-a8173c59ce07",
+      "type": "post_deleted",
+      "_recibido": "2026-12-06T17:49:49.694262+00:00"
+    }
+  ]
+}
